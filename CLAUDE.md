@@ -12,7 +12,7 @@ tracked in the repository.
 One solution `src/InternetConnectionChecker.sln` with exactly one project:
 
 - `src/InternetConnectionChecker/InternetConnectionChecker.csproj`, `OutputType` `WinExe`,
-  `UseWindowsForms`, `TargetFramework` `net9.0-windows`, `RuntimeIdentifiers` `win-x64`,
+  `UseWindowsForms`, `TargetFramework` `net10.0-windows`, `RuntimeIdentifiers` `win-x64`,
   `ApplicationIcon` `Connected.ico`.
 
 Layout inside `src/InternetConnectionChecker`:
@@ -53,7 +53,7 @@ project, no `Directory.Build.props`, no `Updating.md` and no `HowToUse.md`.
 dotnet build src/InternetConnectionChecker.sln -c Release
 ```
 
-- Single target framework `net9.0-windows`, no multi-targeting. `RuntimeIdentifiers` is `win-x64`.
+- Single target framework `net10.0-windows`, no multi-targeting. `RuntimeIdentifiers` is `win-x64`.
 - All build properties live directly in `InternetConnectionChecker.csproj`. There is **no**
   `Directory.Build.props` in this repository.
 - `TreatWarningsAsErrors` is enabled, so every warning breaks the build, NuGet warnings (`NU****`)
