@@ -18,10 +18,14 @@ One solution `src/InternetConnectionChecker.sln` with exactly one project:
 Layout inside `src/InternetConnectionChecker`:
 
 - `Program.cs`: the `[STAThread] Main`, three lines, runs `new Main()`.
-- `Main.cs`: everything the application does. `Initialize` calls `InitializeCaptionAndImages` (window
-  title plus loading `Red.ico` and `Green.ico` from disk) and `InitializeBackgroundPing` (starts the
-  `BackgroundWorker`). `CheckInternetConnection` is the worker loop, `IsConnected` is the check
-  itself. Keep new logic in that shape, one small private method per step.
+- `Main.cs`: everything the user interface does. `Initialize` calls `InitializeCaptionAndImages`
+  (window title plus loading `Red.ico` and `Green.ico` from disk) and `InitializeBackgroundPing`
+  (starts the `BackgroundWorker`). `CheckInternetConnection` is the worker loop, `OnFormClosing`
+  stops it. Keep new logic in that shape, one small private method per step.
+- `Services/ConnectionChecker.cs` plus `Services/IConnectionChecker.cs`: the check itself, a `Ping`
+  wrapper. `IsConnected` returns true only for `IPStatus.Success` and turns every exception into
+  false. This is the only part of the application that is unit tested, which is why it sits outside
+  the form.
 - `Main.Designer.cs` and `Main.resx`: designer generated. The only control is the `PictureBox`
   `pictureBoxConnected`, docked `Fill`, `SizeMode` `Zoom`.
 - `UiThreadInvoke.cs`: the static class `UiThreadInvokeClass` with the extension method
@@ -121,11 +125,17 @@ Do not silently "clean up" these, they are existing behaviour:
 - **`.gitattributes` sets `* text=auto`** and every rule of the Visual Studio template below it is
   commented out, the image and binary rules included. Any binary file that must not be normalized
   needs its own rule.
-- **The Inno Setup script is not UTF-8.** `Setup/InternetConnectionChecker-Setup.iss` has no BOM and
-  holds `Hämmer Electronics` as a single Windows-1252 byte. Inno Setup 6 reads a script as UTF-8
-  only when a BOM is present, otherwise it uses the system code page. On a Windows-1252 machine the
-  installer comes out right, an editor that saves "UTF-8 without BOM" would put
-  `HÃ¤mmer Electronics` into it.
+- **The Inno Setup script needs its BOM.** `Setup/InternetConnectionChecker-Setup.iss` is UTF-8
+  **with** BOM and CRLF, it holds `Hämmer Electronics` in `MyAppPublisher`. Inno Setup 6 reads a
+  script as UTF-8 only when a BOM is present, otherwise it falls back to the system code page. Any
+  edit has to keep the BOM, a tool that saves "UTF-8 without BOM" puts `HÃ¤mmer Electronics` into
+  the installer on a Windows-1252 machine. Verify with the `CompanyName` of the compiled installer,
+  the bytes have to be `48 C3 A4 ...`.
+- **One check per second, up to two seconds of waiting.** The worker loop sleeps a second between
+  checks, and `ConnectionChecker.DefaultTimeout` gives the ping two seconds to answer. A working
+  connection answers in milliseconds, so the icon updates about once a second. While the connection
+  is down, one pass takes up to three seconds. Both values are deliberate, a shorter timeout starts
+  reporting a slow connection as down.
 
 ## Releasing
 

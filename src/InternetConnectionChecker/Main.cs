@@ -30,6 +30,11 @@ public partial class Main : Form
     private Bitmap red = new(1, 1);
 
     /// <summary>
+    /// The connection checker.
+    /// </summary>
+    private readonly IConnectionChecker connectionChecker = new ConnectionChecker();
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="Main"/> class.
     /// </summary>
     public Main()
@@ -39,20 +44,14 @@ public partial class Main : Form
     }
 
     /// <summary>
-    /// Checks whether the service is connected or not.
+    /// Stops the background ping when the form is closing, so that the loop does not run into the
+    /// disposed <see cref="PictureBox"/>.
     /// </summary>
-    /// <returns>A <see cref="bool"/> value indicating whether the service is connected or not.</returns>
-    private static bool IsConnected()
+    /// <param name="e">The event args.</param>
+    protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        try
-        {
-            new Ping().SendPingAsync("8.8.8.8");
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        this.backgroundPing.CancelAsync();
+        base.OnFormClosing(e);
     }
 
     /// <summary>
@@ -79,7 +78,8 @@ public partial class Main : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.StackTrace, ex.Message, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            var text = $"{ex.Message}{Environment.NewLine}{Environment.NewLine}{ex.StackTrace}";
+            MessageBox.Show(text, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -100,11 +100,23 @@ public partial class Main : Form
     /// <param name="e">The event args.</param>
     private void CheckInternetConnection(object sender, DoWorkEventArgs e)
     {
-        while (true)
+        try
         {
-            this.UiThreadInvoke(
-                () => { this.pictureBoxConnected.Image = IsConnected() ? this.green : this.red; });
-            Thread.Sleep(1000);
+            while (!this.backgroundPing.CancellationPending)
+            {
+                var isConnected = this.connectionChecker.IsConnected();
+                this.UiThreadInvoke(
+                    () => { this.pictureBoxConnected.Image = isConnected ? this.green : this.red; });
+                Thread.Sleep(1000);
+            }
+
+            e.Cancel = true;
+        }
+        finally
+        {
+            // Released here and not when the form closes, because this is the only thread that ever
+            // touches the checker.
+            this.connectionChecker.Dispose();
         }
     }
 }

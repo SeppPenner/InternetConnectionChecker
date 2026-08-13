@@ -14,7 +14,7 @@ InternetConnectionChecker is a software to check the current internet connection
 [![PayPal](https://img.shields.io/badge/PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/th070795)
 
 ## Screenshot from the executable
-![Screenshot from the executable](https://github.com/SeppPenner/InternetConnectionChecker/blob/master/Screenshot_DE.PNG "Screenshot from the executable")
+![Screenshot from the executable](https://github.com/SeppPenner/InternetConnectionChecker/blob/master/Screenshot.PNG "Screenshot from the executable")
 
 Change history
 --------------
