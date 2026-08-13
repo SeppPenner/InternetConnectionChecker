@@ -9,11 +9,13 @@ window title is the only text. The repository is an application, it is **not** p
 package: no `GeneratePackageOnBuild`, no push script. It ships as an Inno Setup installer that is
 tracked in the repository.
 
-One solution `src/InternetConnectionChecker.sln` with exactly one project:
+One solution `src/InternetConnectionChecker.sln` with exactly two projects:
 
 - `src/InternetConnectionChecker/InternetConnectionChecker.csproj`, `OutputType` `WinExe`,
   `UseWindowsForms`, `TargetFramework` `net10.0-windows`, `RuntimeIdentifiers` `win-x64`,
-  `ApplicationIcon` `Connected.ico`.
+  `ApplicationIcon` `Connected.ico`, the application itself.
+- `src/InternetConnectionChecker.Tests/InternetConnectionChecker.Tests.csproj`, MSTest, added in
+  version 1.0.8.0.
 
 Layout inside `src/InternetConnectionChecker`:
 
@@ -34,6 +36,16 @@ Layout inside `src/InternetConnectionChecker`:
 - `Connected.ico` (the application and window icon), `Green.ico`, `Red.ico` and `License.txt` are
   content with `CopyToOutputDirectory=Always`.
 
+Layout inside `src/InternetConnectionChecker.Tests`:
+
+- `ConnectionCheckerTests.cs`: the loopback host that answers, the unroutable TEST-NET-1 address that
+  does not, the empty host that throws inside the ping, the repeated call on the reused `Ping` and the
+  two constructors. No test needs internet access, the loopback address answers without any network.
+- `GlobalUsings.cs`: all usings of the test project.
+
+There is nothing to test in the form itself, which is the reason the connection check lives in
+`Services` and not in `Main.cs`.
+
 `Setup` holds the whole release packaging:
 
 - `InternetConnectionChecker-Setup.iss`: the Inno Setup script. Takes
@@ -44,8 +56,8 @@ Layout inside `src/InternetConnectionChecker`:
   `*.exe`. It only gets into a commit with `git add -f`.
 
 Repository root: `README.md` (the only user documentation), `Changelog.md`, `License.txt` (MIT),
-`Screenshot.PNG` and `.gitattributes`. There is no `.github` folder, no pipeline file, no test
-project, no `Directory.Build.props`, no `Updating.md` and no `HowToUse.md`.
+`Screenshot.PNG` and `.gitattributes`. There is no `.github` folder, no pipeline file, no
+`Directory.Build.props`, no `Updating.md` and no `HowToUse.md`.
 
 ## Build
 
@@ -53,9 +65,15 @@ project, no `Directory.Build.props`, no `Updating.md` and no `HowToUse.md`.
 dotnet build src/InternetConnectionChecker.sln -c Release
 ```
 
-- Single target framework `net10.0-windows`, no multi-targeting. `RuntimeIdentifiers` is `win-x64`.
-- All build properties live directly in `InternetConnectionChecker.csproj`. There is **no**
-  `Directory.Build.props` in this repository.
+```powershell
+dotnet test src/InternetConnectionChecker.sln -c Release
+```
+
+- Single target framework `net10.0-windows` in both projects, no multi-targeting.
+  `RuntimeIdentifiers` is `win-x64` in the application. The test project sets `UseWindowsForms` as
+  well, otherwise the test host cannot load the executable under test.
+- All build properties live directly in the two `.csproj` files and are duplicated there. There is
+  **no** `Directory.Build.props` in this repository.
 - `TreatWarningsAsErrors` is enabled, so every warning breaks the build, NuGet warnings (`NU****`)
   from restore included. A clean build reports zero warnings, keep it that way.
 - `NU1803` (HTTP source usage during restore) is the one warning suppressed via `NoWarn`. Fix
@@ -66,8 +84,15 @@ dotnet build src/InternetConnectionChecker.sln -c Release
 - Restore needs nuget.org. Several private feeds are configured globally on this machine. If one of
   them answers 404 for a public package, restore fails with `NU1301`. Then build with an explicit
   source: `dotnet build src/InternetConnectionChecker.sln --source https://api.nuget.org/v3/index.json`.
-- There are no tests. A behaviour change is verified by publishing and starting the executable, and
-  by looking at which of the two icons the window shows.
+- Tests are MSTest, in the single test project `src/InternetConnectionChecker.Tests`, which follows
+  the same package set as the sibling repositories: `Microsoft.NET.Test.Sdk`, `MSTest.TestAdapter`,
+  `MSTest.TestFramework`, `coverlet.collector` and `GitVersion.MsBuild`. `dotnet test` runs 6 tests,
+  they need no network and no fixture outside the repository, and they leave the working tree
+  untouched. Never claim a test run happened without running it.
+- Beyond the tests, a behaviour change is verified by publishing and starting the executable and by
+  looking at which of the two icons the window shows. Do not try to judge that from a screenshot
+  taken out of a background process, `SetForegroundWindow` does not work from there and the capture
+  shows whatever else is on screen.
 
 ## Code conventions
 
