@@ -53,8 +53,9 @@ There is nothing to test in the form itself, which is the reason the connection 
 - `build-setup-files.bat`: deletes every `bin` and `obj` below `src`, publishes self contained for
   `win-x64`, deletes the `*.pdb` from the publish folder. It does **not** compile the installer,
   `ISCC.exe` is called separately.
-- `InternetConnectionChecker-Setup.exe`: the built installer, tracked although `.gitignore` excludes
-  `*.exe`. It only gets into a commit with `git add -f`.
+- `InternetConnectionChecker-Setup.exe`: the built installer. **Not** tracked since version 1.0.8.0,
+  `.gitignore` excludes `*.exe` and that now applies to it as well. It is shipped as an asset of the
+  GitHub release that belongs to the tag. Never bring it back with `git add -f`.
 
 Repository root: `README.md` (the only user documentation), `Changelog.md`, `License.txt` (MIT),
 `Screenshot.PNG` and `.gitattributes`. There is no `.github` folder, no pipeline file, no
@@ -141,14 +142,16 @@ Do not silently "clean up" these, they are existing behaviour:
 - **`MinimumSize` is larger than `ClientSize`.** The designer sets `ClientSize` to 384x361 and
   `MinimumSize` to 400x400, so the form grows on the first layout pass. Harmless, do not touch the
   designer file for it.
-- **The tracked installer.** `.gitignore` excludes `*.exe`, the installer is in the repository
-  anyway. Every release commit that contains it needs `git add -f Setup/InternetConnectionChecker-Setup.exe`.
-  The file grows the repository permanently, one copy per release.
+- **The installer is a release asset, not a commit.** Up to and including version 1.0.7.0 every
+  release committed `Setup/InternetConnectionChecker-Setup.exe` with `git add -f`. Since 1.0.8.0 it is
+  untracked and travels as an asset of the GitHub release on the tag. The old copies stay in the
+  history, they were not rewritten, so the repository keeps what it already carries but stops growing.
 - **The installer is self contained since version 1.0.8.0.** The publish carries the whole runtime,
   about 275 files and 118 MB, which the installer compresses to roughly 36 MB against 1,9 MB for the
   framework dependent build of 1.0.7. The target machine needs no installed .NET runtime in exchange.
   Check `includedFrameworks` in the `runtimeconfig.json` of the publish, a `frameworks` block instead
-  means the `--self-contained true` got lost.
+  means the `--self-contained true` got lost. That size is the reason the installer left the
+  repository, 36 MB per release in the history would have run into the GitHub limits.
 - **AppVeyor badge without CI in the repository.** `README.md` links an AppVeyor build that is
   configured outside of this repository. There is no `.github` folder and no pipeline file here.
 - **`src/InternetConnectionChecker.sln.DotSettings`** is tracked and holds nothing but a ReSharper
@@ -177,23 +180,39 @@ Do not silently "clean up" these, they are existing behaviour:
 4. Commit that.
 5. Tag the commit with the plain version number, no `v` prefix (`1.0.7`, `1.0.6`, ...). The existing
    tags are lightweight tags, create new ones the same way.
-6. Only now build the installer, because GitVersion writes the version of the checked out commit into
+6. Push the commit and the tag.
+7. Only now build the installer, because GitVersion writes the version of the checked out commit into
    the executable. Run `Setup/build-setup-files.bat`, then `ISCC.exe` on
    `Setup/InternetConnectionChecker-Setup.iss`.
-7. Commit the installer with `git add -f`, message `Updated setup.`.
-8. Push the commits and the tag.
+8. Create the GitHub release on the tag and upload the installer as its asset. The release ends here,
+   there is no installer commit any more.
+
+The `gh` CLI is **not** installed on this machine, so the release goes through the REST API. The token
+comes out of the Windows Credential Manager, the same one `git push` uses, and never gets written into
+a file or printed:
+
+```powershell
+$tok = (("protocol=https`nhost=github.com`n`n" | git credential fill) | Select-String '^password=').ToString().Split('=',2)[1]
+$h = @{ Authorization = "Bearer $tok"; 'X-GitHub-Api-Version' = '2022-11-28'; 'User-Agent' = 'claude-code' }
+```
+
+Then `POST /repos/SeppPenner/InternetConnectionChecker/releases` with `tag_name`, `name` and `body`,
+and afterwards the asset against `https://uploads.github.com/repos/.../releases/<id>/assets?name=InternetConnectionChecker-Setup.exe`
+with `-InFile` and `-ContentType application/octet-stream`. Release name and tag are the same three
+part number, no `v` prefix. Verify with a `HEAD` on the `browser_download_url`, it has to answer 200.
 
 The version in the `Changelog.md` has four parts (`1.0.8.0`), the tag has three (`1.0.8`).
 GitVersion turns the tag into the assembly version, so an untagged commit produces something like
 `1.0.8-1+Branch.master.Sha...`. The order matters: the tag has to exist before the publish, otherwise
-a prerelease version ends up in the shipped executable. The history shows it, tag `1.0.7` sits on
-`6460cb0 "Updated Nuget packages, added audit mode, moved to Net9.0."` and the installer commit
-`a2748dd "Updated setup."` comes after it.
+a prerelease version ends up in the shipped executable. The history shows why that rule exists, up to
+1.0.7 the installer came as a commit after the tag (`6460cb0` carries tag `1.0.7`, `a2748dd
+"Updated setup."` follows it). Those `Updated setup.` commits stop with 1.0.8, the installer is an
+asset now, but the tag still has to come before the build.
 
 To run the batch file from a shell here: `NoDefaultCurrentDirectoryInExePath` is set in this
-environment, so cmd does not search the current directory for executables. Use
-`cd /d <repo>\Setup` and then `call .\build-setup-files.bat`, because the `cd ..\src` inside the
-batch is relative to the start directory.
+environment, so cmd does not search the current directory for executables. Run it out of the `Setup`
+folder as `"" | cmd /c ".\build-setup-files.bat"`, because the `cd ..\src` inside the batch is
+relative to the start directory and the `pause` at its end needs an input.
 
 ## Git
 

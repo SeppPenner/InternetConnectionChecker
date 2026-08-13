@@ -13,6 +13,12 @@ InternetConnectionChecker is a software to check the current internet connection
 [![Patreon](https://img.shields.io/badge/Patreon-F96854?logo=patreon&logoColor=white)](https://patreon.com/SeppPennerOpenSourceDevelopment)
 [![PayPal](https://img.shields.io/badge/PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/th070795)
 
+## Download
+
+The installer is attached to the [latest release](https://github.com/SeppPenner/InternetConnectionChecker/releases/latest).
+It is self contained, so no .NET runtime needs to be installed on the target machine. Up to version
+1.0.7.0 the installer was committed to the `Setup` folder instead.
+
 ## Screenshot from the executable
 ![Screenshot from the executable](https://github.com/SeppPenner/InternetConnectionChecker/blob/master/Screenshot.PNG "Screenshot from the executable")
 
