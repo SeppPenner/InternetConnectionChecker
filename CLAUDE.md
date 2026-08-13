@@ -1,0 +1,174 @@
+# Project rules for Claude
+
+## What this is
+
+InternetConnectionChecker is a small Windows Forms application that permanently checks the internet
+connection and shows the result as a single picture filling the whole window: `Green.ico` when the
+connection is up, `Red.ico` when it is down. There is no menu, no setting and no text output, the
+window title is the only text. The repository is an application, it is **not** published as a NuGet
+package: no `GeneratePackageOnBuild`, no push script. It ships as an Inno Setup installer that is
+tracked in the repository.
+
+One solution `src/InternetConnectionChecker.sln` with exactly one project:
+
+- `src/InternetConnectionChecker/InternetConnectionChecker.csproj`, `OutputType` `WinExe`,
+  `UseWindowsForms`, `TargetFramework` `net9.0-windows`, `RuntimeIdentifiers` `win-x64`,
+  `ApplicationIcon` `Connected.ico`.
+
+Layout inside `src/InternetConnectionChecker`:
+
+- `Program.cs`: the `[STAThread] Main`, three lines, runs `new Main()`.
+- `Main.cs`: everything the application does. `Initialize` calls `InitializeCaptionAndImages` (window
+  title plus loading `Red.ico` and `Green.ico` from disk) and `InitializeBackgroundPing` (starts the
+  `BackgroundWorker`). `CheckInternetConnection` is the worker loop, `IsConnected` is the check
+  itself. Keep new logic in that shape, one small private method per step.
+- `Main.Designer.cs` and `Main.resx`: designer generated. The only control is the `PictureBox`
+  `pictureBoxConnected`, docked `Fill`, `SizeMode` `Zoom`.
+- `UiThreadInvoke.cs`: the static class `UiThreadInvokeClass` with the extension method
+  `UiThreadInvoke` on `Control`, which is how the worker thread reaches the `PictureBox`.
+- `GlobalUsings.cs`: all usings of the project.
+- `Connected.ico` (the application and window icon), `Green.ico`, `Red.ico` and `License.txt` are
+  content with `CopyToOutputDirectory=Always`.
+
+`Setup` holds the whole release packaging:
+
+- `InternetConnectionChecker-Setup.iss`: the Inno Setup script. Takes
+  `..\src\InternetConnectionChecker\bin\publish\*`, writes `Setup\InternetConnectionChecker-Setup.exe`.
+- `build-setup-files.bat`: deletes every `bin` and `obj` below `src`, publishes, deletes the `*.pdb`
+  from the publish folder. It does **not** compile the installer, `ISCC.exe` is called separately.
+- `InternetConnectionChecker-Setup.exe`: the built installer, tracked although `.gitignore` excludes
+  `*.exe`. It only gets into a commit with `git add -f`.
+
+Repository root: `README.md` (the only user documentation), `Changelog.md`, `License.txt` (MIT),
+`Screenshot.PNG` and `.gitattributes`. There is no `.github` folder, no pipeline file, no test
+project, no `Directory.Build.props`, no `Updating.md` and no `HowToUse.md`.
+
+## Build
+
+```powershell
+dotnet build src/InternetConnectionChecker.sln -c Release
+```
+
+- Single target framework `net9.0-windows`, no multi-targeting. `RuntimeIdentifiers` is `win-x64`.
+- All build properties live directly in `InternetConnectionChecker.csproj`. There is **no**
+  `Directory.Build.props` in this repository.
+- `TreatWarningsAsErrors` is enabled, so every warning breaks the build, NuGet warnings (`NU****`)
+  from restore included. A clean build reports zero warnings, keep it that way.
+- `NU1803` (HTTP source usage during restore) is the one warning suppressed via `NoWarn`. Fix
+  warnings instead of extending that list. `NuGetAudit` and `NuGetAuditMode=all` are on, so a
+  vulnerable transitive package fails the build too.
+- Versions come from GitVersion.MsBuild out of the git tags, for example `1.0.8-1` for the first
+  commit after tag `1.0.7`. Never edit a version property or an assembly version by hand.
+- Restore needs nuget.org. Several private feeds are configured globally on this machine. If one of
+  them answers 404 for a public package, restore fails with `NU1301`. Then build with an explicit
+  source: `dotnet build src/InternetConnectionChecker.sln --source https://api.nuget.org/v3/index.json`.
+- There are no tests. A behaviour change is verified by publishing and starting the executable, and
+  by looking at which of the two icons the window shows.
+
+## Code conventions
+
+Follow the surrounding code, it is consistent in every hand written file:
+
+- File header comment block with `<copyright file="..." company="Hämmer Electronics">` and a
+  `<summary>`, then the file-scoped namespace.
+- XML doc comments on every type and every member, private members and private fields included, no
+  exceptions.
+- `Nullable`, `ImplicitUsings` and `LangVersion latest` are enabled.
+- New `using` directives go into `GlobalUsings.cs`, inside the existing `#pragma warning disable
+  IDE0065` block, never at the top of a file. The editorconfig requires usings inside the namespace
+  (`csharp_using_directive_placement=inside_namespace:warning`), which global usings cannot satisfy,
+  that is what the pragma is for. Do not add other pragmas. The comment text in that block is German
+  because Visual Studio generated it, leave it alone.
+- Fields, properties, methods and events are always accessed with `this.` qualification
+  (`dotnet_style_qualification_for_*` at severity `warning`).
+- `src/.editorconfig` also enforces braces everywhere, no multiple blank lines, four spaces, CRLF,
+  UTF-8, file scoped namespaces, `System` usings sorted first and `IDE0005` as warning. Analyzer
+  warnings are fixed, not silenced.
+
+## Known quirks
+
+Do not silently "clean up" these, they are existing behaviour:
+
+- **The status icons are read from disk, not from resources.** `InitializeCaptionAndImages` builds
+  the path from `Assembly.GetExecutingAssembly().Location`, goes to the parent directory and calls
+  `Image.FromFile` for `Red.ico` and `Green.ico`. That is why both files are content with
+  `CopyToOutputDirectory=Always` and why they must end up in the installer. Only `Connected.ico`
+  lives in `Main.resx` as the form icon. If a file is missing, the exception is caught and a message
+  box appears, the application keeps running with the 1x1 pixel placeholder bitmaps.
+- **`Image.FromFile` on an `.ico` file, cast to `Bitmap`.** Both fields are `Bitmap` and are
+  initialized with `new(1, 1)` so they are never null. The cast works because `Image.FromFile`
+  returns a `Bitmap` for an icon file, it is not a `System.Drawing.Icon`.
+- **`Main.Designer.cs` is the one file outside the conventions.** Block namespace instead of file
+  scoped, no copyright header, German doc comments, fully qualified type names. It is designer
+  generated, leave it as it is.
+- **The class in `UiThreadInvoke.cs` is called `UiThreadInvokeClass`**, so that the extension method
+  itself can be called `UiThreadInvoke`. File name and class name do not match on purpose.
+- **The window title carries the GitVersion informational version.**
+  `Application.ProductName + " " + Application.ProductVersion` produces something like
+  `InternetConnectionChecker 1.0.8-1+Branch.master.Sha...` for an untagged commit and
+  `InternetConnectionChecker 1.0.8+Branch...` for a tagged one. A title without a prerelease suffix
+  is the quickest proof that a release build picked up its tag.
+- **`MinimumSize` is larger than `ClientSize`.** The designer sets `ClientSize` to 384x361 and
+  `MinimumSize` to 400x400, so the form grows on the first layout pass. Harmless, do not touch the
+  designer file for it.
+- **The tracked installer.** `.gitignore` excludes `*.exe`, the installer is in the repository
+  anyway. Every release commit that contains it needs `git add -f Setup/InternetConnectionChecker-Setup.exe`.
+  The file grows the repository permanently, one copy per release.
+- **AppVeyor badge without CI in the repository.** `README.md` links an AppVeyor build that is
+  configured outside of this repository. There is no `.github` folder and no pipeline file here.
+- **`src/InternetConnectionChecker.sln.DotSettings`** is tracked and holds nothing but a ReSharper
+  user dictionary (`H_00E4mmer`). Leave it alone.
+- **`.gitattributes` sets `* text=auto`** and every rule of the Visual Studio template below it is
+  commented out, the image and binary rules included. Any binary file that must not be normalized
+  needs its own rule.
+- **The Inno Setup script is not UTF-8.** `Setup/InternetConnectionChecker-Setup.iss` has no BOM and
+  holds `Hämmer Electronics` as a single Windows-1252 byte. Inno Setup 6 reads a script as UTF-8
+  only when a BOM is present, otherwise it uses the system code page. On a Windows-1252 machine the
+  installer comes out right, an editor that saves "UTF-8 without BOM" would put
+  `HÃ¤mmer Electronics` into it.
+
+## Releasing
+
+1. Make the change.
+2. Add an entry at the top of `Changelog.md` in the existing format:
+   `* **Version 1.0.8.0 (2026-08-13)** : Short description.`
+3. Set `MyAppVersion` in `Setup/InternetConnectionChecker-Setup.iss` to the same four part version.
+4. Commit that.
+5. Tag the commit with the plain version number, no `v` prefix (`1.0.7`, `1.0.6`, ...). The existing
+   tags are lightweight tags, create new ones the same way.
+6. Only now build the installer, because GitVersion writes the version of the checked out commit into
+   the executable. Run `Setup/build-setup-files.bat`, then `ISCC.exe` on
+   `Setup/InternetConnectionChecker-Setup.iss`.
+7. Commit the installer with `git add -f`, message `Updated setup.`.
+8. Push the commits and the tag.
+
+The version in the `Changelog.md` has four parts (`1.0.8.0`), the tag has three (`1.0.8`).
+GitVersion turns the tag into the assembly version, so an untagged commit produces something like
+`1.0.8-1+Branch.master.Sha...`. The order matters: the tag has to exist before the publish, otherwise
+a prerelease version ends up in the shipped executable. The history shows it, tag `1.0.7` sits on
+`6460cb0 "Updated Nuget packages, added audit mode, moved to Net9.0."` and the installer commit
+`a2748dd "Updated setup."` comes after it.
+
+To run the batch file from a shell here: `NoDefaultCurrentDirectoryInExePath` is set in this
+environment, so cmd does not search the current directory for executables. Use
+`cd /d <repo>\Setup` and then `call .\build-setup-files.bat`, because the `cd ..\src` inside the
+batch is relative to the start directory.
+
+## Git
+
+- **Never amend a commit.** No `git commit --amend`, not for a typo in the message, not to add a
+  forgotten file, not even when the commit is still local. Write a follow-up commit instead. The
+  release versions come from tags on exact commits, an amended commit leaves its tag pointing at a
+  commit that no longer exists in the branch.
+
+## Writing style
+
+- Commit messages are written **in English only**: short, precise subject line, explanatory body
+  when needed.
+- Code comments and comments in project files such as `.csproj` are **always English**, regardless
+  of the language used in the conversation.
+- **No em dashes or en dashes** (`—`, `–`), neither in prose, commit messages, code comments nor
+  documentation. Use a regular hyphen, comma, colon, parentheses or a separate sentence.
+- German texts (documentation, chat replies) always use real umlauts and ß, never ASCII
+  transliterations such as `ae`, `oe`, `ue` or `ss`. Identifiers, file names and configuration keys
+  stay unchanged where umlauts are technically undesirable.
