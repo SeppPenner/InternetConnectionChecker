@@ -50,8 +50,9 @@ There is nothing to test in the form itself, which is the reason the connection 
 
 - `InternetConnectionChecker-Setup.iss`: the Inno Setup script. Takes
   `..\src\InternetConnectionChecker\bin\publish\*`, writes `Setup\InternetConnectionChecker-Setup.exe`.
-- `build-setup-files.bat`: deletes every `bin` and `obj` below `src`, publishes, deletes the `*.pdb`
-  from the publish folder. It does **not** compile the installer, `ISCC.exe` is called separately.
+- `build-setup-files.bat`: deletes every `bin` and `obj` below `src`, publishes self contained for
+  `win-x64`, deletes the `*.pdb` from the publish folder. It does **not** compile the installer,
+  `ISCC.exe` is called separately.
 - `InternetConnectionChecker-Setup.exe`: the built installer, tracked although `.gitignore` excludes
   `*.exe`. It only gets into a commit with `git add -f`.
 
@@ -143,6 +144,11 @@ Do not silently "clean up" these, they are existing behaviour:
 - **The tracked installer.** `.gitignore` excludes `*.exe`, the installer is in the repository
   anyway. Every release commit that contains it needs `git add -f Setup/InternetConnectionChecker-Setup.exe`.
   The file grows the repository permanently, one copy per release.
+- **The installer is self contained since version 1.0.8.0.** The publish carries the whole runtime,
+  about 275 files and 118 MB, which the installer compresses to roughly 36 MB against 1,9 MB for the
+  framework dependent build of 1.0.7. The target machine needs no installed .NET runtime in exchange.
+  Check `includedFrameworks` in the `runtimeconfig.json` of the publish, a `frameworks` block instead
+  means the `--self-contained true` got lost.
 - **AppVeyor badge without CI in the repository.** `README.md` links an AppVeyor build that is
   configured outside of this repository. There is no `.github` folder and no pipeline file here.
 - **`src/InternetConnectionChecker.sln.DotSettings`** is tracked and holds nothing but a ReSharper
