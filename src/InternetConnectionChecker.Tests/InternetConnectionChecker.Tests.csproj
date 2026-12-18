@@ -4,7 +4,7 @@
         <OutputType>Library</OutputType>
         <!-- Windows Forms because the project under test is a Windows Forms executable, the test host
              needs the same framework reference to load it. -->
-        <TargetFramework>net10.0-windows</TargetFramework>
+        <TargetFramework>net11.0-windows</TargetFramework>
         <UseWindowsForms>true</UseWindowsForms>
         <LangVersion>latest</LangVersion>
         <Nullable>enable</Nullable>

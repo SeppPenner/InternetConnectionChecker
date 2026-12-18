@@ -12,7 +12,7 @@ tracked in the repository.
 One solution `src/InternetConnectionChecker.sln` with exactly two projects:
 
 - `src/InternetConnectionChecker/InternetConnectionChecker.csproj`, `OutputType` `WinExe`,
-  `UseWindowsForms`, `TargetFramework` `net10.0-windows`, `RuntimeIdentifiers` `win-x64`,
+  `UseWindowsForms`, `TargetFramework` `net11.0-windows`, `RuntimeIdentifiers` `win-x64`,
   `ApplicationIcon` `Connected.ico`, the application itself.
 - `src/InternetConnectionChecker.Tests/InternetConnectionChecker.Tests.csproj`, MSTest, added in
   version 1.0.8.0.
@@ -71,7 +71,7 @@ dotnet build src/InternetConnectionChecker.sln -c Release
 dotnet test src/InternetConnectionChecker.sln -c Release
 ```
 
-- Single target framework `net10.0-windows` in both projects, no multi-targeting.
+- Single target framework `net11.0-windows` in both projects, no multi-targeting.
   `RuntimeIdentifiers` is `win-x64` in the application. The test project sets `UseWindowsForms` as
   well, otherwise the test host cannot load the executable under test.
 - All build properties live directly in the two `.csproj` files and are duplicated there. There is
