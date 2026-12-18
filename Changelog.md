@@ -1,5 +1,6 @@
 # Change history
 
+* **Version 1.0.10.0 (2026-12-18)** : Updated the NuGet packages and moved to Net 11.0.
 * **Version 1.0.9.0 (2026-12-18)** : Updated the NuGet packages and moved to Net 11.0.
 * **Version 1.0.8.0 (2026-08-13)** : Updated Nuget packages, moved to Net 10.0, fixed the connection check that reported a connection no matter what the network did, fixed the swapped text and title in the error message box, added tests, publish the setup content self contained, ship the installer as an asset of the GitHub release instead of committing it.
 * **Version 1.0.7.0 (2025-01-07)** : Updated Nuget packages, added audit mode, moved to Net9.0.
